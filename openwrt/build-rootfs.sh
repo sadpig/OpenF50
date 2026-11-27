@@ -123,6 +123,17 @@ if [ "$SYSTEM" = openwrt-luci ]; then
             [ "$have" = "$want" ] || { echo "vantage checksum mismatch: $vf" >&2; exit 1; }
         done
     fi
+    # kuli-helper LuCI app, bundled by default (OPENF50_KULI_HELPER=0 skips it): the vendored signed
+    # v3 apk in openwrt/vendor/ (sha256 pinned here); its deps are only libc, ca-bundle (both in the
+    # image) and luci-base + luci-compat (the feed); kmod-tun is built into the kernel already.
+    KULI_HELPER=${OPENF50_KULI_HELPER:-1}
+    KULI_HELPER_APK=$TOP/openwrt/vendor/luci-app-kuli-helper-1.1.2-r1_all.apk
+    KULI_HELPER_SHA=90b5677a4fb3cb3d43868a3477c5a80c595cce55c7a77148cca23f68b11e81f2
+    if [ "$KULI_HELPER" != 0 ]; then
+        [ -s "$KULI_HELPER_APK" ] || { echo "kuli-helper apk missing: $KULI_HELPER_APK" >&2; exit 1; }
+        have=$( (shasum -a 256 "$KULI_HELPER_APK" 2>/dev/null || sha256sum "$KULI_HELPER_APK") | cut -d' ' -f1)
+        [ "$have" = "$KULI_HELPER_SHA" ] || { echo "kuli-helper checksum mismatch: $KULI_HELPER_APK" >&2; exit 1; }
+    fi
     # The panel's catalogs in the image: Turkish and Simplified Chinese (the others are the lang extra,
     # tools/make-extra.sh). A catalog without translations (English: the msgids are the English text) is no file at
     # all. Named by LuCI's code for the language (openwrt/luci-languages.tsv: zh_Hans is zh-cn), or LuCI does not
@@ -140,6 +151,7 @@ if [ "$SYSTEM" = openwrt-luci ]; then
     [ "$ISTORE" = 0 ] || set -- "$@" -v "$ISTORE_PEM:/in/istore-apk.pem:ro"
     [ "$PASSWALL" = 0 ] || set -- "$@" -v "$PW_PEM:/in/openwrt-passwall-build.pem:ro"
     [ "$VANTAGE" = 0 ] || set -- "$@" -v "$VDIR:/in/vantage:ro"
+    [ "$KULI_HELPER" = 0 ] || set -- "$@" -v "$KULI_HELPER_APK:/in/luci-app-kuli-helper.apk:ro"
 fi
 TARBALL=$FLAVOUR-$VER-armsr-armv8-rootfs.tar.gz
 if [ -n "${OPENF50_SAE_APK_DIR:-}" ]; then
@@ -270,6 +282,12 @@ fi
 if [ -d /in/vantage ]; then
     apk add --allow-untrusted /in/vantage/*.apk >/dev/null
     [ -d /www/luci-static/vantage ] || { echo "Vantage theme assets missing" >&2; exit 1; }
+fi
+# kuli-helper: the vendored signed apk (no feed carries it); luci-compat from the signed feed
+if [ -e /in/luci-app-kuli-helper.apk ]; then
+    apk add --allow-untrusted /in/luci-app-kuli-helper.apk >/dev/null
+    apk add luci-compat >/dev/null
+    [ -s /usr/lib/lua/luci/controller/kuli-helper.lua ] || { echo "kuli-helper install failed" >&2; exit 1; }
 fi
 # relay mode (panel system only): ra-deprecate sends its router advertisement through a raw ICMPv6 socket (#87)
 [ -d /in/luci-plugin ] && apk add ucode-mod-socket >/dev/null
