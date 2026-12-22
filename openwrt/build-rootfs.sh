@@ -128,7 +128,7 @@ if [ "$SYSTEM" = openwrt-luci ]; then
     # image) and luci-base + luci-compat (the feed); kmod-tun is built into the kernel already.
     KULI_HELPER=${OPENF50_KULI_HELPER:-1}
     KULI_HELPER_APK=$TOP/openwrt/vendor/luci-app-kuli-helper-1.1.2-r1_all.apk
-    KULI_HELPER_SHA=90b5677a4fb3cb3d43868a3477c5a80c595cce55c7a77148cca23f68b11e81f2
+    KULI_HELPER_SHA=90b5677a4fb4cb3d43868a3477c5a80c595cce55c7a77148cca23f68b11e81f2
     if [ "$KULI_HELPER" != 0 ]; then
         [ -s "$KULI_HELPER_APK" ] || { echo "kuli-helper apk missing: $KULI_HELPER_APK" >&2; exit 1; }
         have=$( (shasum -a 256 "$KULI_HELPER_APK" 2>/dev/null || sha256sum "$KULI_HELPER_APK") | cut -d' ' -f1)
