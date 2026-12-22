@@ -91,9 +91,11 @@ jobs:
           vs = [x["version"] for x in json.load(sys.stdin)["releases"] if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", x["version"])]
           def newest(series):
               got = sorted((v for v in vs if v.startswith(series + ".")), key=lambda v: [int(p) for p in v.split(".")])
-              return got[-1] if got else sys.exit("no %s kernel on kernel.org" % series)
-          for name, series in (("kv618", "6.18"), ("kv72", "7.2")):
-              v = os.environ[name.upper()] or newest(series)
+              return got[-1] if got else None
+          for name, series, fallback in (("kv618", "6.18", None), ("kv72", "7.2", "7.2.15")):
+              v = os.environ[name.upper()] or newest(series) or fallback
+              # 7.2 is retired on kernel.org (7.2.15 was the last): pin it, the lookup returns nothing there
+              if not v: sys.exit("no %s kernel on kernel.org" % series)
               if not re.fullmatch(series.replace(".", r"\.") + r"\.[0-9]+", v): sys.exit("not a %s kernel: %s" % (series, v))
               print(name + "=" + v)
           ' | tee -a "$GITHUB_OUTPUT"
